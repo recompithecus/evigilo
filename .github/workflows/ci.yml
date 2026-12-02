@@ -50,6 +50,22 @@ jobs:
           fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
 
+  # The app is ReAwakening (#926): a pull request that adds "LAS Recomp" to player-facing text fails here, with the
+  # lines. Only its added lines count; the kept uses (folders, LAS Recomp.app, logs, old-name-ok) are listed at the top
+  # of tools/check_old_name.py. Its own job: a failing `changes` would skip the builds, and skipped passes.
+  old-name:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: No new "LAS Recomp" in player-facing text
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 tools/check_old_name.py --self-test && python3 tools/check_old_name.py "$PR_BASE...$PR_HEAD"
+
   linux:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -103,10 +119,16 @@ jobs:
         run: |
           clang -O2 -pthread tools/test_condvar.c -o build/test-condvar
           build/test-condvar
+      - name: Soft page write tracking (#883, a page armed again while a write waits for it)
+        run: |
+          clang -O2 -pthread tools/test_soft_tracking.c -o build/test-soft-tracking
+          build/test-soft-tracking
       - name: Settings regression tests
         run: python3 tools/test_settings.py
       - name: Game-files delete guard (links, outside the data folder)
         run: DEPS="$HOME/sdl3" python3 tools/test_delete_guard.py
+      - name: Game-file links never change the player's files
+        run: DEPS="$HOME/sdl3" python3 tools/test_game_file_links.py
       - name: Data folder move (cut off at every step)
         run: DEPS="$HOME/sdl3" python3 tools/test_data_move.py
       - name: Command line and data folder rules (the tarball, the AppImage portable folder)
@@ -166,6 +188,8 @@ jobs:
           build/test-simd-rounding
       - name: Game address table tests
         run: python3 tools/test_game_addresses.py
+      - name: Third-party notices match licenses/ (#868)
+        run: python3 tools/notices.py check
       - name: Vulkan synchronization failure regression
         run: python3 tools/test_vulkan_sync_errors.py
       - name: Shader translator instruction semantics
@@ -248,10 +272,16 @@ jobs:
         run: |
           clang -O2 -pthread tools/test_condvar.c -o build/test-condvar
           build/test-condvar
+      - name: Soft page write tracking (#883, a page armed again while a write waits for it)
+        run: |
+          clang -O2 -pthread tools/test_soft_tracking.c -o build/test-soft-tracking
+          build/test-soft-tracking
       - name: Settings regression tests
         run: python3 tools/test_settings.py
       - name: Game-files delete guard (links, outside the data folder)
         run: DEPS="$HOME/sdl3" python3 tools/test_delete_guard.py
+      - name: Game-file links never change the player's files
+        run: DEPS="$HOME/sdl3" python3 tools/test_game_file_links.py
       - name: Data folder move (cut off at every step)
         run: DEPS="$HOME/sdl3" python3 tools/test_data_move.py
       - name: Command line and data folder rules (the tarball, the AppImage portable folder)
@@ -347,6 +377,8 @@ jobs:
         run: python3 tools/test_settings.py
       - name: Game-files delete guard (links, outside the data folder)
         run: python3 tools/test_delete_guard.py
+      - name: Game-file links never change the player's files
+        run: python3 tools/test_game_file_links.py
       - name: Data folder move (cut off at every step)
         run: python3 tools/test_data_move.py
       - name: Command line and data folder rules (the tarball, the AppImage portable folder)
@@ -426,7 +458,9 @@ jobs:
           tools/fetch_zig.sh
           make -j"$(sysctl -n hw.ncpu)" app
       - name: Finished macOS app launches (dynamic-library loading)
-        run: python3 tools/smoke_macos_app.py "build/LAS Recomp.app"
+        run: python3 tools/smoke_macos_app.py "build/ReAwakening.app"
+      - name: Third-party notices in the app (#868)
+        run: python3 tools/notices.py package "build/ReAwakening.app"
 
   # The iOS app itself (make PLATFORM=ios: the Metal renderer) and the skeleton app the iOS kit holds
   # (tools/bundle_ios.sh SKELETON=1); needs Xcode's iOS SDK, so a Mac runner. Its static SDL3 / FFmpeg
@@ -463,6 +497,7 @@ jobs:
           if nm "$A/lasrecomp" | grep ' _f_70' >/dev/null; then echo "::error::game code in the iOS executable"; exit 1; fi
           links=$(find "$A" -type l); [ -z "$links" ] || { echo "::error::symlinks in the app (an iOS install drops them): $links"; exit 1; }
           codesign -d --entitlements :- "$A/lasrecomp" 2>/dev/null | grep -q increased-memory-limit || { echo "::error::entitlements not in the executable's signature"; exit 1; }
+          python3 tools/notices.py package "$A"  # (third-party notices at its root, #868)
           du -sh "$A"
       - name: Simulator deps cache
         id: deps-sim
@@ -525,6 +560,8 @@ jobs:
         run: python3 tools/test_powerup_music.py
       - name: Game-files delete guard (junctions, outside the data folder)
         run: python3 tools/test_delete_guard.py
+      - name: Game-file links never change the player's files
+        run: python3 tools/test_game_file_links.py
       - name: Data folder move (cut off at every step)
         run: python3 tools/test_data_move.py
       - name: Randomizer RNG matches CPython (golden vectors)
@@ -637,6 +674,8 @@ jobs:
         run: python3 tools/test_powerup_music.py
       - name: Game-files delete guard (junctions, outside the data folder)
         run: python3 tools/test_delete_guard.py
+      - name: Game-file links never change the player's files
+        run: python3 tools/test_game_file_links.py
       - name: Data folder move (cut off at every step)
         run: python3 tools/test_data_move.py
       - name: Randomizer RNG matches CPython (golden vectors)
@@ -721,3 +760,4 @@ jobs:
       - name: The APK holds no game files
         run: |
           tools/check_apk.sh android/app/build/outputs/apk/debug/app-debug.apk
+          python3 tools/notices.py package android/app/build/outputs/apk/debug/app-debug.apk  # (at its root, #868)

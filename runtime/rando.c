@@ -127,6 +127,8 @@ static void init(void) {
     settings_load();
     const char *seed = getenv("LARECOMP_RANDO_SEED") ? getenv("LARECOMP_RANDO_SEED") : g_settings.rando_seed;
     if (!seed || !seed[0]) { rando_seed_activate(NULL); return; }
+    if (strchr(seed, '/') || strchr(seed, '\\') || !strcmp(seed, ".") || !strcmp(seed, ".."))
+        FATAL("randomizer seed must be one directory name\n");
     snprintf(g_seed_dir, sizeof g_seed_dir, "rando/%s", seed);
     struct stat sb;
     if (stat(g_seed_dir, &sb) || !S_ISDIR(sb.st_mode)) {

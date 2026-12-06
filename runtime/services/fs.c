@@ -1193,12 +1193,16 @@ static void filesystem(Service *s, IpcReq *req, IpcResp *resp) {
 
 static Service *open_host_fs(const char *sub) {
     HostFs *fs = calloc(1, sizeof *fs);
-    if (getenv("LARECOMP_SAVE_DIR")) g_save_dir = getenv("LARECOMP_SAVE_DIR");  // test runs use a scratch copy
-    else if (rando_seed_dir()) {  // each randomizer seed has its own save slots
-        static char seed_save[600];
-        snprintf(seed_save, sizeof seed_save, "%s/save", rando_seed_dir());
+    const char *base = getenv("LARECOMP_SAVE_DIR"), *seed = rando_seed_dir();
+    static char seed_save[900];
+    // Preserve the native rando/<seed>/save hierarchy under the account save root.
+    // Upstream's override previously collapsed every seed into the vanilla save.
+    if (seed) {
+        int n = base ? snprintf(seed_save, sizeof seed_save, "%s/%s/save", base, seed)
+                     : snprintf(seed_save, sizeof seed_save, "%s/save", seed);
+        if (n < 0 || n >= sizeof seed_save) { free(fs); errno = ENAMETOOLONG; return NULL; }
         g_save_dir = seed_save;
-    }
+    } else g_save_dir = base ? base : "save";
     snprintf(fs->root, sizeof fs->root, "%s/%s", g_save_dir, sub);
     char cmd[1200];
     snprintf(cmd, sizeof cmd, "%s", fs->root);

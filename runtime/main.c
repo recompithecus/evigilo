@@ -501,7 +501,8 @@ int main(int argc, char **argv) {
     // delete game files, and a test's extracted/ may be a link to someone else's. Where it would come up (a forced
     // start screen, "Title screen" in game) the app exits instead. =0: off (start screen tests, scratch data root).
     const char *nl = getenv("LARECOMP_NO_LAUNCHER");
-    bool no_launcher = nl && *nl && strcmp(nl, "0");
+    bool no_launcher = true;  // Korri: setup/build never runs on the target.
+    (void)nl;
     const char *pe = getenv("LARECOMP_PLAY");
     bool skip_launcher = no_launcher || getenv("LARECOMP_INPUT") || (pe && *pe && strcmp(pe, "0"));  // (--play; tests)
     if (getenv("LARECOMP_FORCE_LAUNCHER")) skip_launcher = false;  // (test: the start screen, then the scripted input)

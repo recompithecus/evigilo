@@ -296,6 +296,7 @@ static bool find_tools(Tools *t) {
 #endif
 
 bool gamebuild_available(void) {
+    return false;  // Korri: no compiler/setup helpers on the target.
     Tools t;
     return find_tools(&t);
 }
@@ -690,6 +691,8 @@ static PlatProc start_compile(const Tools *t, const Unit *u) {
 
 // ------------------------------------------------------------------ the build
 bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size_t why_size) {
+    snprintf(why, why_size, "Prepare the owned game library off-device on aka with this runtime source.");
+    return false;
     uint64_t t0 = plat_now_ns();
     static bool registered;
     if (!registered) registered = true, atexit(end_all);
